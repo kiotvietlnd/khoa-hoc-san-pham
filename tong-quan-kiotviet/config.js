@@ -7,7 +7,7 @@ window.KV_QA_CONFIG = {
     SPREADSHEET_ID: '1RK4w7p-kbuNbtCLcXfCO0rwEmIOGSVIzIU6ENTgbOWM',
     SHEET_NAME: 'QA',
     // Dán Web App URL (/exec) sau khi Deploy Apps Script tại đây:
-    GAS_WEBHOOK_URL: '',
+    GAS_WEBHOOK_URL: 'https://script.google.com/macros/s/AKfycbx3xDn7q6mkQ32_c9rsYN8gtPaIgZRir5LP_Du5inFTwD4eGUIOuLT5RaM8WQF39HeBeA/exec',
 
     TOPICS: [
         {
