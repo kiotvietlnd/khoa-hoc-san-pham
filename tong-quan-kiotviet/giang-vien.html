@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Góc Giảng Viên - Q&amp;A Tổng quan phần mềm KiotViet | KiotViet L&D</title>
+    <meta name="description" content="Bảng điều khiển dành cho Giảng viên lọc, phóng to trình chiếu Google Meet, phân loại và giải đáp câu hỏi Q&A đồng bộ Google Sheets.">
+
+    <link rel="icon" type="image/png" href="https://cdn-kvweb.kiotviet.vn/kiotviet-website/wp-content/uploads/2023/10/31095822/64x64.png" sizes="64x64">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            word-break: break-word;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        .qa-card {
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .qa-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.1);
+            border-color: #60a5fa;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        .live-dot {
+            animation: pulse-ring 2s infinite cubic-bezier(0.45, 0, 0.55, 1);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. NAVBAR CHÍNH -->
+    <header class="sticky top-0 z-50 bg-[#0070F4] border-b border-[#0058C6] shadow-md">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <a href="index.html" class="inline-flex items-center leading-none bg-white px-3 py-1.5 rounded-xl shadow-xs hover:bg-slate-50 transition-colors shrink-0">
+                    <img src="https://logo.kiotviet.vn/KiotViet-Logo-Horizontal.svg" alt="KiotViet Logo" class="h-5 sm:h-6 object-contain block">
+                </a>
+                <div class="h-5 w-px bg-white/25 hidden md:block"></div>
+                <div class="text-white hidden md:block min-w-0">
+                    <span class="text-xs font-black uppercase tracking-wider block truncate">GÓC GIẢNG VIÊN • Q&amp;A TỔNG QUAN KIOTVIET</span>
+                    <span class="text-[11px] text-blue-100 font-medium block truncate">Trình chiếu Google Meet • Lọc câu hỏi &amp; Giải đáp trực tuyến</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Link sang Trang Học viên -->
+                <a href="index.html" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs border border-white/25 transition-all" title="Mở trang Học viên gửi câu hỏi">
+                    <i class="fa-solid fa-user-graduate"></i>
+                    <span class="hidden sm:inline">Trang Học viên</span>
+                </a>
+
+                <!-- Link Google Sheet -->
+                <a id="navSheetLink" href="#" target="_blank" rel="noopener noreferrer"
+                   class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs border border-white/25 transition-all" title="Mở Google Sheet dữ liệu gốc">
+                    <i class="fa-solid fa-table"></i>
+                    <span>Google Sheet</span>
+                </a>
+
+                <!-- Nút Đồng bộ ngay -->
+                <button type="button" onclick="loadQuestions(true)"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs border border-white/25 transition-all cursor-pointer" title="Đồng bộ dữ liệu mới nhất từ Google Sheet">
+                    <i id="syncIcon" class="fa-solid fa-rotate"></i>
+                    <span class="hidden sm:inline">Đồng bộ</span>
+                </button>
+
+                <!-- Nút Mã PIN Giảng viên -->
+                <button type="button" id="btnPinAuth" onclick="toggleInstructorPin()"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs border border-white/30 transition-all cursor-pointer">
+                    <i id="btnPinIcon" class="fa-solid fa-lock text-amber-300"></i>
+                    <span id="btnPinText">Mở khóa PIN</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. MAIN CONTENT -->
+    <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 pb-12 flex-1 flex flex-col gap-5">
+
+        <!-- HERO BANNER GIẢNG VIÊN -->
+        <section class="rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-[#002957] via-[#0b4d8c] to-[#047857] border border-slate-300 text-white grid grid-cols-1 lg:grid-cols-12 items-center gap-5 relative overflow-hidden shadow-lg">
+            <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px); background-size: 20px 20px;"></div>
+
+            <div class="lg:col-span-6 relative z-10 flex flex-col gap-2 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-white/15 text-emerald-200 border border-white/20 text-[11px] font-bold backdrop-blur-md">
+                        <span id="liveDotIndicator" class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                        <span id="autoSyncBadgeText">Tự động đồng bộ mỗi 15s</span>
+                    </span>
+                    <button type="button" onclick="toggleAutoSync()" id="btnToggleAutoSync"
+                            class="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-bold text-white cursor-pointer transition-all">
+                        Tạm dừng Live
+                    </button>
+                    <span id="lastSyncClock" class="text-[11px] text-blue-100 font-medium">--</span>
+                </div>
+
+                <h1 class="text-lg sm:text-2xl font-black tracking-tight text-white leading-snug">
+                    Điều Hành Q&amp;A • Tổng Quan Phần Mềm KiotViet
+                </h1>
+                <p class="text-xs sm:text-sm text-blue-100 leading-relaxed">
+                    Bấm vào bất kỳ câu hỏi nào để <strong>Phóng to trình chiếu Google Meet</strong>, gắn <strong>Phân loại</strong>, soạn câu trả lời và bấm <strong>Lưu nháp</strong> hoặc <strong>Hoàn thành</strong> để ghi thẳng lên Google Sheet.
+                </p>
+            </div>
+
+            <!-- 4 METRIC CARDS -->
+            <div class="lg:col-span-6 relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" onclick="quickFilterStatus('')" class="bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 p-3 rounded-xl text-center transition-all cursor-pointer">
+                    <span id="statTotal" class="text-2xl font-black text-white block">0</span>
+                    <span class="text-[10.5px] font-bold text-blue-100 uppercase block mt-0.5">Tổng câu hỏi</span>
+                </button>
+                <button type="button" onclick="quickFilterStatus('Chờ giải đáp')" class="bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 p-3 rounded-xl text-center transition-all cursor-pointer">
+                    <span id="statPending" class="text-2xl font-black text-sky-300 block">0</span>
+                    <span class="text-[10.5px] font-bold text-sky-100 uppercase block mt-0.5">Chờ giải đáp</span>
+                </button>
+                <button type="button" onclick="quickFilterStatus('Lưu nháp')" class="bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 p-3 rounded-xl text-center transition-all cursor-pointer">
+                    <span id="statDraft" class="text-2xl font-black text-amber-300 block">0</span>
+                    <span class="text-[10.5px] font-bold text-amber-100 uppercase block mt-0.5">Lưu nháp</span>
+                </button>
+                <button type="button" onclick="quickFilterStatus('Hoàn thành')" class="bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 p-3 rounded-xl text-center transition-all cursor-pointer">
+                    <span id="statDone" class="text-2xl font-black text-emerald-300 block">0</span>
+                    <span class="text-[10.5px] font-bold text-emerald-100 uppercase block mt-0.5">Hoàn thành</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- CẢNH BÁO NẾU CHƯA GẮN GAS URL -->
+        <div id="setupNotice" class="hidden rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 border border-amber-300">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div class="text-xs sm:text-sm text-amber-950">
+                    <p class="font-extrabold">Chưa cấu hình URL Google Apps Script Web App (<code class="px-1.5 py-0.5 bg-amber-100 rounded">GAS_WEBHOOK_URL</code>)</p>
+                    <p class="text-xs text-amber-800 mt-0.5">Deploy <code class="font-bold">apps-script/Code.gs</code> trong Google Sheet rồi dán link <code class="font-bold">/exec</code> vào <code class="font-bold">config.js</code> để bật đồng bộ và ghi câu trả lời.</p>
+                </div>
+            </div>
+            <a href="apps-script/HUONG_DAN_DEPLOY.md" target="_blank" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 text-center">
+                Xem hướng dẫn Deploy
+            </a>
+        </div>
+
+        <!-- THANH BỘ LỌC ĐA CHIỀU -->
+        <section class="bg-white rounded-2xl border-2 border-slate-300 p-4 sm:p-5 shadow-xs flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#0070F4] border border-blue-200 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-filter"></i>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-extrabold text-slate-900">Bộ Lọc &amp; Tìm Kiếm Câu Hỏi</h2>
+                        <p class="text-[11px] text-slate-500">Đang hiển thị <strong id="filteredCountText" class="text-[#0070F4]">0</strong> câu hỏi phù hợp</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <!-- View Mode Switcher -->
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                        <button type="button" id="btnViewCards" onclick="setViewMode('cards')"
+                                class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all bg-white text-[#0070F4] shadow-xs cursor-pointer">
+                            <i class="fa-solid fa-grip mr-1"></i>Thẻ Meet
+                        </button>
+                        <button type="button" id="btnViewTable" onclick="setViewMode('table')"
+                                class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
+                            <i class="fa-solid fa-table-list mr-1"></i>Bảng
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="resetFilters()"
+                            class="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition-all">
+                        <i class="fa-solid fa-rotate-left mr-1"></i>Đặt lại
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hàng lọc 1: Từ khóa / Họ tên, Lọc Họ tên, Chủ đề, Phân loại, Trạng thái -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                <!-- Tìm từ khóa -->
+                <div class="lg:col-span-4 relative">
+                    <label class="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">Tìm theo Họ tên / Nội dung</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input type="text" id="filterKeyword" oninput="applyFilters()" placeholder="Nhập tên học viên, mã QA, câu hỏi..."
+                               class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                    </div>
+                </div>
+
+                <!-- Lọc Họ tên chính xác -->
+                <div class="lg:col-span-2">
+                    <label class="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">Họ tên học viên</label>
+                    <select id="filterAuthor" onchange="applyFilters()"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                        <option value="">Tất cả học viên</option>
+                    </select>
+                </div>
+
+                <!-- Chủ đề -->
+                <div class="lg:col-span-2">
+                    <label class="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">Chủ đề</label>
+                    <select id="filterTopic" onchange="applyFilters()"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                        <option value="">Tất cả chủ đề</option>
+                    </select>
+                </div>
+
+                <!-- Phân loại -->
+                <div class="lg:col-span-2">
+                    <label class="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">Phân loại</label>
+                    <select id="filterCategory" onchange="applyFilters()"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                        <option value="">Tất cả phân loại</option>
+                    </select>
+                </div>
+
+                <!-- Trạng thái -->
+                <div class="lg:col-span-2">
+                    <label class="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">Trạng thái</label>
+                    <select id="filterStatus" onchange="applyFilters()"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="Chờ giải đáp">Chờ giải đáp</option>
+                        <option value="Lưu nháp">Lưu nháp</option>
+                        <option value="Hoàn thành">Hoàn thành</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Hàng lọc 2: Thời gian & Sắp xếp -->
+            <div class="pt-3 border-t border-slate-200 flex flex-wrap items-end justify-between gap-3">
+                <div class="flex flex-wrap items-end gap-2.5">
+                    <div>
+                        <label class="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">Khoảng thời gian</label>
+                        <select id="filterTimePreset" onchange="handleTimePresetChange()"
+                                class="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/70 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                            <option value="all">Tất cả thời gian</option>
+                            <option value="today">Hôm nay</option>
+                            <option value="7days">7 ngày qua</option>
+                            <option value="30days">30 ngày qua</option>
+                            <option value="custom">Tùy chọn ngày...</option>
+                        </select>
+                    </div>
+                    <div id="customDateWrap" class="hidden flex flex-wrap items-end gap-2">
+                        <div>
+                            <label class="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">Từ ngày</label>
+                            <input type="date" id="filterDateFrom" onchange="applyFilters()"
+                                   class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700">
+                        </div>
+                        <div>
+                            <label class="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">Đến ngày</label>
+                            <input type="date" id="filterDateTo" onchange="applyFilters()"
+                                   class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <label for="filterSort" class="text-[11px] font-extrabold text-slate-500 uppercase">Sắp xếp:</label>
+                    <select id="filterSort" onchange="applyFilters()"
+                            class="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/70 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                        <option value="newest">Mới nhất trước</option>
+                        <option value="oldest">Cũ nhất trước</option>
+                        <option value="pending_first">Ưu tiên Chờ giải đáp</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- VÙNG HIỂN THỊ DANH SÁCH CÂU HỎI -->
+        <section id="cardsViewSection" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 min-h-[320px]">
+            <div class="col-span-full text-center py-16 text-slate-400 text-sm">
+                <i class="fa-solid fa-spinner fa-spin text-2xl text-[#0070F4] mb-2 block"></i>
+                Đang đồng bộ danh sách câu hỏi từ Google Sheet...
+            </div>
+        </section>
+
+        <section id="tableViewSection" class="hidden bg-white rounded-2xl border-2 border-slate-300 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 border-b-2 border-slate-300 text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
+                            <th class="py-3 px-4 w-24">Mã / Lúc</th>
+                            <th class="py-3 px-4 w-40">Học viên</th>
+                            <th class="py-3 px-4 w-28">Chủ đề</th>
+                            <th class="py-3 px-4 w-36">Phân loại</th>
+                            <th class="py-3 px-4">Câu hỏi &amp; Giải đáp</th>
+                            <th class="py-3 px-4 w-32">Trạng thái</th>
+                            <th class="py-3 px-4 w-28 text-right">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-200 text-xs sm:text-sm"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 3. FOOTER -->
+    <footer id="app-footer"></footer>
+
+    <!-- MODAL PHÓNG TO CÂU HỎI & TRẢ LỜI (SPOTLIGHT CHO GOOGLE MEET) -->
+    <div id="spotlightModal" class="hidden fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5" onclick="closeSpotlight()">
+        <div id="spotlightDialog" class="bg-white rounded-2xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl border-2 border-slate-300 transition-all" onclick="event.stopPropagation()">
+
+            <!-- Spotlight Header -->
+            <div class="px-4 sm:px-6 py-3 bg-[#002957] text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span id="spId" class="px-2.5 py-0.5 rounded-md bg-white/15 text-xs font-black">QA-001</span>
+                    <span id="spTopic" class="px-2.5 py-0.5 rounded-full text-xs font-bold">Retail</span>
+                    <span id="spStatus" class="px-2.5 py-0.5 rounded-full text-xs font-bold">Chờ giải đáp</span>
+                    <span id="spPosition" class="text-[11px] text-blue-200 font-semibold ml-1">1 / 1</span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <!-- Điều hướng câu trước / sau -->
+                    <button type="button" id="btnPrevQuestion" onclick="navigateSpotlight(-1)"
+                            class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Câu trước (Phím mũi tên trái)">
+                        <i class="fa-solid fa-chevron-left"></i>
+                        <span class="hidden sm:inline ml-1">Trước</span>
+                    </button>
+                    <button type="button" id="btnNextQuestion" onclick="navigateSpotlight(1)"
+                            class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Câu sau (Phím mũi tên phải)">
+                        <span class="hidden sm:inline mr-1">Sau</span>
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+
+                    <!-- Phóng to / Thu nhỏ cỡ chữ trình chiếu -->
+                    <button type="button" onclick="adjustSpotlightFont(-1)" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-black cursor-pointer" title="Giảm cỡ chữ">A-</button>
+                    <button type="button" onclick="adjustSpotlightFont(1)" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-black cursor-pointer" title="Tăng cỡ chữ">A+</button>
+
+                    <!-- Toàn màn hình trình chiếu -->
+                    <button type="button" onclick="toggleSpotlightFullscreen()" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer" title="Phóng to toàn màn hình">
+                        <i id="spFullscreenIcon" class="fa-solid fa-expand"></i>
+                    </button>
+
+                    <!-- Đóng -->
+                    <button type="button" onclick="closeSpotlight()" class="w-8 h-8 rounded-lg bg-rose-500/80 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer ml-1" title="Đóng (ESC)">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Spotlight Body -->
+            <div class="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-5 bg-slate-50">
+                <!-- Thẻ câu hỏi phóng to -->
+                <div class="bg-white rounded-2xl border-2 border-blue-200 p-5 sm:p-6 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-full bg-blue-100 text-[#0070F4] flex items-center justify-center text-sm font-black">
+                                <i class="fa-solid fa-user"></i>
+                            </div>
+                            <div>
+                                <div id="spAuthor" class="text-sm font-extrabold text-slate-900">Họ tên học viên</div>
+                                <div id="spCreatedAt" class="text-xs text-slate-500">--</div>
+                            </div>
+                        </div>
+                        <div id="spCategoryDisplay" class="hidden px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-extrabold"></div>
+                    </div>
+
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#0070F4] mb-1.5">Câu hỏi của học viên</div>
+                    <div id="spQuestionText" class="text-lg sm:text-2xl font-extrabold text-slate-900 leading-relaxed"></div>
+                </div>
+
+                <!-- Khung Giảng viên Phân loại & Trả lời -->
+                <div id="spLockedBanner" class="hidden rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <i class="fa-solid fa-lock text-amber-600 text-lg mt-0.5"></i>
+                        <div class="text-xs sm:text-sm text-amber-950">
+                            <p class="font-extrabold">Đang ở chế độ Trình chiếu Chỉ đọc</p>
+                            <p class="text-xs text-amber-800 mt-0.5">Nhập mã PIN Giảng viên để gắn Phân loại, soạn Câu trả lời và lưu lên Google Sheet.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="openPinModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold cursor-pointer shrink-0 shadow-xs">
+                        <i class="fa-solid fa-key mr-1"></i>Mở khóa PIN ngay
+                    </button>
+                </div>
+
+                <!-- Hiển thị câu trả lời dạng đọc lớn khi đang khóa PIN hoặc đang trình chiếu -->
+                <div id="spReadOnlyAnswerBox" class="hidden bg-white rounded-2xl border-2 border-emerald-200 p-5 sm:p-6 shadow-xs">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#008f36] mb-1.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-check"></i> Giải đáp từ Giảng viên
+                    </div>
+                    <div id="spReadOnlyAnswerText" class="text-base sm:text-xl text-slate-800 leading-relaxed font-medium"></div>
+                </div>
+
+                <!-- Form chỉnh sửa của Giảng viên (hiện khi đã mở PIN) -->
+                <div id="spEditorPanel" class="hidden bg-white rounded-2xl border-2 border-slate-300 p-5 shadow-xs flex flex-col gap-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-pen-nib text-[#0070F4]"></i>
+                            Phân loại &amp; Soạn Câu Trả Lời
+                        </span>
+                        <span id="spUpdatedAtInfo" class="text-[11px] text-slate-500"></span>
+                    </div>
+
+                    <!-- Phân loại (Tags gợi ý + Nhập tự do) -->
+                    <div>
+                        <label for="spCategoryInput" class="block text-xs font-bold text-slate-700 mb-1.5">
+                            Phân loại câu hỏi <span class="text-slate-400 font-normal">(Giảng viên tự gắn hoặc bỏ trống)</span>
+                        </label>
+                        <div id="spCategoryChips" class="flex flex-wrap gap-1.5 mb-2"></div>
+                        <input type="text" id="spCategoryInput" placeholder="Chọn thẻ phía trên hoặc gõ phân loại mới (VD: Tính năng, Quy trình, Phần cứng...)"
+                               class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                    </div>
+
+                    <!-- Câu trả lời -->
+                    <div>
+                        <label for="spAnswerInput" class="block text-xs font-bold text-slate-700 mb-1.5">Nội dung câu trả lời</label>
+                        <textarea id="spAnswerInput" rows="5"
+                                  placeholder="Nhập câu trả lời trực tiếp trong lúc trao đổi trên Google Meet..."
+                                  class="w-full p-3.5 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-sm sm:text-base text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#0070F4] resize-y"></textarea>
+                    </div>
+
+                    <!-- Nút Lưu nháp / Hoàn thành -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+                        <span class="text-[11px] text-slate-500">
+                            Dữ liệu sẽ được ghi trực tiếp vào Google Sheet tab <code class="font-bold">QA</code>.
+                        </span>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button type="button" id="btnSaveDraft" onclick="saveAnswer('Lưu nháp')"
+                                    class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs sm:text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span>Lưu nháp</span>
+                            </button>
+                            <button type="button" id="btnSaveComplete" onclick="saveAnswer('Hoàn thành')"
+                                    class="px-5 py-2.5 rounded-xl bg-[#00B63E] hover:bg-[#009934] text-white font-extrabold text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span>Hoàn thành</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NHẬP MÃ PIN GIẢNG VIÊN -->
+    <div id="pinModal" class="hidden fixed inset-0 z-[110] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="closePinModal()">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-300" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">Xác thực Giảng viên</h3>
+                        <p class="text-[11px] text-slate-500">Mở khóa quyền phân loại &amp; lưu câu trả lời</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closePinModal()" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="pinForm" class="flex flex-col gap-3">
+                <input type="password" id="pinInput" autocomplete="off" placeholder="Nhập mã PIN giảng viên..."
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-[#0070F4]">
+                <p id="pinError" class="hidden text-xs font-bold text-rose-600 text-center"></p>
+                <button type="submit" id="btnVerifyPinSubmit"
+                        class="w-full py-2.5 rounded-xl bg-[#0070F4] hover:bg-[#0058C6] text-white font-extrabold text-sm cursor-pointer">
+                    Xác nhận mở khóa
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="kv-toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-[120] bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-2xl border border-slate-700 flex items-center gap-2 opacity-0 -translate-y-4 pointer-events-none transition-all duration-300">
+        <i id="kv-toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
+        <span id="kv-toast-msg">Thông báo</span>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        const CFG = window.KV_QA_CONFIG;
+        const UTILS = window.KV_QA_UTILS;
+        const PIN_STORAGE_KEY = 'kv_qa_instructor_pin_v1';
+
+        let allQuestions = [];
+        let filteredQuestions = [];
+        let viewMode = 'cards';
+        let autoSyncEnabled = true;
+        let autoSyncTimer = null;
+
+        let instructorPin = '';
+        let isPinUnlocked = false;
+        let activeSpotlightId = null;
+        let spotlightFontScale = 1; // 0: normal, 1: large, 2: xlarge
+        let isSpotlightFullscreen = false;
+
+        function populateStaticFilterOptions() {
+            const topicSelect = document.getElementById('filterTopic');
+            topicSelect.innerHTML = `<option value="">Tất cả chủ đề</option>` + CFG.TOPICS.map(t =>
+                `<option value="${UTILS.escapeHtml(t.value)}">${UTILS.escapeHtml(t.label)}</option>`
+            ).join('');
+        }
+
+        function updateDynamicFilterOptions() {
+            // Họ tên học viên
+            const authorSelect = document.getElementById('filterAuthor');
+            const prevAuthor = authorSelect.value;
+            const authors = Array.from(new Set(allQuestions.map(q => q.full_name).filter(Boolean)))
+                .sort((a, b) => a.localeCompare(b, 'vi'));
+            authorSelect.innerHTML = `<option value="">Tất cả học viên</option>` + authors.map(name =>
+                `<option value="${UTILS.escapeHtml(name)}">${UTILS.escapeHtml(name)}</option>`
+            ).join('');
+            if (authors.includes(prevAuthor)) authorSelect.value = prevAuthor;
+
+            // Phân loại
+            const catSelect = document.getElementById('filterCategory');
+            const prevCat = catSelect.value;
+            const dynamicCats = Array.from(new Set([
+                ...CFG.CATEGORY_SUGGESTIONS,
+                ...allQuestions.map(q => q.category).filter(Boolean)
+            ]));
+            catSelect.innerHTML = `
+                <option value="">Tất cả phân loại</option>
+                <option value="__EMPTY__">Chưa phân loại</option>
+            ` + dynamicCats.map(c => `<option value="${UTILS.escapeHtml(c)}">${UTILS.escapeHtml(c)}</option>`).join('');
+            if (prevCat === '__EMPTY__' || dynamicCats.includes(prevCat)) {
+                catSelect.value = prevCat;
+            }
+        }
+
+        function updateMetrics() {
+            const total = allQuestions.length;
+            const pending = allQuestions.filter(q => q.status === 'Chờ giải đáp').length;
+            const draft = allQuestions.filter(q => q.status === 'Lưu nháp').length;
+            const done = allQuestions.filter(q => q.status === 'Hoàn thành').length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statPending').textContent = pending;
+            document.getElementById('statDraft').textContent = draft;
+            document.getElementById('statDone').textContent = done;
+        }
+
+        function quickFilterStatus(status) {
+            document.getElementById('filterStatus').value = status;
+            applyFilters();
+        }
+
+        function handleTimePresetChange() {
+            const preset = document.getElementById('filterTimePreset').value;
+            const wrap = document.getElementById('customDateWrap');
+            if (preset === 'custom') {
+                wrap.classList.remove('hidden');
+            } else {
+                wrap.classList.add('hidden');
+            }
+            applyFilters();
+        }
+
+        function resetFilters() {
+            document.getElementById('filterKeyword').value = '';
+            document.getElementById('filterAuthor').value = '';
+            document.getElementById('filterTopic').value = '';
+            document.getElementById('filterCategory').value = '';
+            document.getElementById('filterStatus').value = '';
+            document.getElementById('filterTimePreset').value = 'all';
+            document.getElementById('filterDateFrom').value = '';
+            document.getElementById('filterDateTo').value = '';
+            document.getElementById('filterSort').value = 'newest';
+            document.getElementById('customDateWrap').classList.add('hidden');
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const keyword = (document.getElementById('filterKeyword').value || '').trim().toLowerCase();
+            const author = document.getElementById('filterAuthor').value;
+            const topic = document.getElementById('filterTopic').value;
+            const category = document.getElementById('filterCategory').value;
+            const status = document.getElementById('filterStatus').value;
+            const timePreset = document.getElementById('filterTimePreset').value;
+            const dateFromStr = document.getElementById('filterDateFrom').value;
+            const dateToStr = document.getElementById('filterDateTo').value;
+            const sortBy = document.getElementById('filterSort').value;
+
+            const now = new Date();
+            const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            let minMs = 0;
+            let maxMs = Infinity;
+
+            if (timePreset === 'today') {
+                minMs = startOfToday;
+            } else if (timePreset === '7days') {
+                minMs = startOfToday - 6 * 86400000;
+            } else if (timePreset === '30days') {
+                minMs = startOfToday - 29 * 86400000;
+            } else if (timePreset === 'custom') {
+                if (dateFromStr) {
+                    minMs = new Date(dateFromStr + 'T00:00:00').getTime();
+                }
+                if (dateToStr) {
+                    maxMs = new Date(dateToStr + 'T23:59:59').getTime();
+                }
+            }
+
+            filteredQuestions = allQuestions.filter(q => {
+                if (keyword) {
+                    const hay = `${q.id} ${q.full_name} ${q.question} ${q.answer} ${q.category}`.toLowerCase();
+                    if (!hay.includes(keyword)) return false;
+                }
+                if (author && q.full_name !== author) return false;
+                if (topic && q.topic !== topic) return false;
+                if (category === '__EMPTY__') {
+                    if (q.category) return false;
+                } else if (category && q.category !== category) {
+                    return false;
+                }
+                if (status && q.status !== status) return false;
+
+                if (timePreset !== 'all') {
+                    if (!q.created_ms) return false;
+                    if (q.created_ms < minMs || q.created_ms > maxMs) return false;
+                }
+                return true;
+            });
+
+            filteredQuestions.sort((a, b) => {
+                if (sortBy === 'oldest') {
+                    return (a.created_ms || 0) - (b.created_ms || 0);
+                }
+                if (sortBy === 'pending_first') {
+                    const weight = { 'Chờ giải đáp': 0, 'Lưu nháp': 1, 'Hoàn thành': 2 };
+                    const diff = (weight[a.status] ?? 9) - (weight[b.status] ?? 9);
+                    if (diff !== 0) return diff;
+                }
+                return (b.created_ms || 0) - (a.created_ms || 0);
+            });
+
+            document.getElementById('filteredCountText').textContent = filteredQuestions.length;
+            renderQuestions();
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode;
+            const cardsEl = document.getElementById('cardsViewSection');
+            const tableEl = document.getElementById('tableViewSection');
+            const btnCards = document.getElementById('btnViewCards');
+            const btnTable = document.getElementById('btnViewTable');
+
+            if (mode === 'cards') {
+                cardsEl.classList.remove('hidden');
+                tableEl.classList.add('hidden');
+                btnCards.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all bg-white text-[#0070F4] shadow-xs cursor-pointer';
+                btnTable.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
+            } else {
+                cardsEl.classList.add('hidden');
+                tableEl.classList.remove('hidden');
+                btnTable.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all bg-white text-[#0070F4] shadow-xs cursor-pointer';
+                btnCards.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
+            }
+        }
+
+        function renderQuestions() {
+            const cardsEl = document.getElementById('cardsViewSection');
+            const tableBody = document.getElementById('tableBody');
+
+            if (!CFG.GAS_WEBHOOK_URL && allQuestions.length === 0) {
+                const emptyBanner = `
+                    <div class="col-span-full text-center py-14 px-4 bg-white rounded-2xl border-2 border-dashed border-slate-300">
+                        <i class="fa-solid fa-plug-circle-exclamation text-3xl text-amber-500 mb-2 block"></i>
+                        <p class="text-sm font-extrabold text-slate-700">Chưa gắn URL Google Apps Script Web App</p>
+                        <p class="text-xs text-slate-500 mt-1">Deploy file <code class="font-bold">apps-script/Code.gs</code> rồi dán URL vào <code class="font-bold">config.js</code> để hiển thị câu hỏi tại đây.</p>
+                    </div>
+                `;
+                cardsEl.innerHTML = emptyBanner;
+                tableBody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500 text-xs">Chưa cấu hình GAS_WEBHOOK_URL trong config.js</td></tr>`;
+                return;
+            }
+
+            if (filteredQuestions.length === 0) {
+                cardsEl.innerHTML = `
+                    <div class="col-span-full text-center py-14 px-4 bg-white rounded-2xl border-2 border-dashed border-slate-300">
+                        <i class="fa-regular fa-folder-open text-3xl text-slate-300 mb-2 block"></i>
+                        <p class="text-sm font-bold text-slate-600">Không có câu hỏi nào khớp với bộ lọc hiện tại</p>
+                        <button type="button" onclick="resetFilters()" class="mt-3 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                            Xóa bộ lọc
+                        </button>
+                    </div>
+                `;
+                tableBody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 text-xs">Không có dữ liệu phù hợp bộ lọc.</td></tr>`;
+                return;
+            }
+
+            cardsEl.innerHTML = filteredQuestions.map(q => {
+                const topicMeta = UTILS.getTopicMeta(q.topic);
+                const statusMeta = UTILS.getStatusMeta(q.status);
+                const topAccent = q.status === 'Hoàn thành'
+                    ? 'border-l-4 border-l-[#00B63E]'
+                    : (q.status === 'Lưu nháp' ? 'border-l-4 border-l-amber-500' : 'border-l-4 border-l-[#0070F4]');
+
+                return `
+                    <article onclick="openSpotlight('${UTILS.escapeHtml(q.id)}')"
+                             class="qa-card bg-white rounded-2xl border border-slate-300 ${topAccent} p-4 sm:p-5 flex flex-col justify-between gap-3 cursor-pointer shadow-xs">
+                        <div class="flex flex-col gap-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200 text-[11px] font-black">${UTILS.escapeHtml(q.id)}</span>
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${topicMeta.badgeClass}">
+                                        <i class="${topicMeta.icon} text-[10px]"></i>
+                                        ${UTILS.escapeHtml(q.topic)}
+                                    </span>
+                                </div>
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${statusMeta.badgeClass}">
+                                    <i class="${statusMeta.icon}"></i>
+                                    ${UTILS.escapeHtml(statusMeta.label)}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="font-extrabold text-slate-800 truncate">
+                                    <i class="fa-solid fa-user text-[#0070F4] mr-1"></i>${UTILS.escapeHtml(q.full_name || 'Ẩn danh')}
+                                </span>
+                                <span class="text-[11px] text-slate-400 shrink-0">${UTILS.escapeHtml(q.created_at)}</span>
+                            </div>
+
+                            <h3 class="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug line-clamp-4">
+                                ${UTILS.formatMultilineHtml(q.question)}
+                            </h3>
+
+                            ${q.answer ? `
+                                <div class="p-2.5 rounded-xl ${q.status === 'Hoàn thành' ? 'bg-emerald-50/70 border-emerald-200' : 'bg-amber-50/70 border-amber-200'} border text-xs text-slate-700 line-clamp-2">
+                                    <strong class="${q.status === 'Hoàn thành' ? 'text-[#008f36]' : 'text-amber-700'}">Trả lời:</strong> ${UTILS.escapeHtml(q.answer)}
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold ${q.category ? 'px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200' : 'text-slate-400 italic'}">
+                                ${q.category ? UTILS.escapeHtml(q.category) : 'Chưa phân loại'}
+                            </span>
+                            <span class="inline-flex items-center gap-1 text-xs font-extrabold text-[#0070F4]">
+                                <i class="fa-solid fa-expand text-[11px]"></i>
+                                <span>Phóng to &amp; Trả lời</span>
+                            </span>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            tableBody.innerHTML = filteredQuestions.map(q => {
+                const topicMeta = UTILS.getTopicMeta(q.topic);
+                const statusMeta = UTILS.getStatusMeta(q.status);
+                return `
+                    <tr onclick="openSpotlight('${UTILS.escapeHtml(q.id)}')" class="hover:bg-blue-50/50 cursor-pointer transition-colors">
+                        <td class="py-3 px-4 align-top">
+                            <div class="font-black text-slate-800">${UTILS.escapeHtml(q.id)}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${UTILS.escapeHtml(q.created_at)}</div>
+                        </td>
+                        <td class="py-3 px-4 align-top font-bold text-slate-800">${UTILS.escapeHtml(q.full_name || 'Ẩn danh')}</td>
+                        <td class="py-3 px-4 align-top">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${topicMeta.badgeClass}">${UTILS.escapeHtml(q.topic)}</span>
+                        </td>
+                        <td class="py-3 px-4 align-top">
+                            ${q.category
+                                ? `<span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">${UTILS.escapeHtml(q.category)}</span>`
+                                : `<span class="text-xs text-slate-400 italic">Chưa phân loại</span>`}
+                        </td>
+                        <td class="py-3 px-4 align-top">
+                            <div class="font-semibold text-slate-900 line-clamp-2">${UTILS.escapeHtml(q.question)}</div>
+                            ${q.answer ? `<div class="text-xs text-slate-500 mt-1 line-clamp-1"><strong class="text-emerald-700">Đáp:</strong> ${UTILS.escapeHtml(q.answer)}</div>` : ''}
+                        </td>
+                        <td class="py-3 px-4 align-top">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${statusMeta.badgeClass}">
+                                <i class="${statusMeta.icon}"></i>
+                                ${UTILS.escapeHtml(statusMeta.label)}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 align-top text-right">
+                            <button type="button" class="px-2.5 py-1 rounded-lg bg-[#0070F4] text-white text-xs font-bold">Mở</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openSpotlight(id) {
+            const q = allQuestions.find(item => item.id === id);
+            if (!q) return;
+            activeSpotlightId = id;
+            renderSpotlightContent();
+            document.getElementById('spotlightModal').classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closeSpotlight() {
+            activeSpotlightId = null;
+            document.getElementById('spotlightModal').classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        function navigateSpotlight(delta) {
+            if (!activeSpotlightId || filteredQuestions.length === 0) return;
+            const idx = filteredQuestions.findIndex(item => item.id === activeSpotlightId);
+            if (idx === -1) return;
+            const nextIdx = idx + delta;
+            if (nextIdx >= 0 && nextIdx < filteredQuestions.length) {
+                activeSpotlightId = filteredQuestions[nextIdx].id;
+                renderSpotlightContent();
+            }
+        }
+
+        function adjustSpotlightFont(delta) {
+            spotlightFontScale = Math.max(0, Math.min(2, spotlightFontScale + delta));
+            applySpotlightFontClass();
+        }
+
+        function applySpotlightFontClass() {
+            const qEl = document.getElementById('spQuestionText');
+            const aEl = document.getElementById('spReadOnlyAnswerText');
+            const qClasses = ['text-base sm:text-lg', 'text-lg sm:text-2xl', 'text-xl sm:text-3xl'];
+            const aClasses = ['text-sm sm:text-base', 'text-base sm:text-xl', 'text-lg sm:text-2xl'];
+            qEl.className = `${qClasses[spotlightFontScale]} font-extrabold text-slate-900 leading-relaxed`;
+            aEl.className = `${aClasses[spotlightFontScale]} text-slate-800 leading-relaxed font-medium`;
+        }
+
+        function toggleSpotlightFullscreen() {
+            const dialog = document.getElementById('spotlightDialog');
+            const icon = document.getElementById('spFullscreenIcon');
+            isSpotlightFullscreen = !isSpotlightFullscreen;
+            if (isSpotlightFullscreen) {
+                dialog.className = 'bg-white rounded-none w-full h-full max-w-none max-h-none flex flex-col overflow-hidden shadow-2xl border-0 transition-all';
+                icon.className = 'fa-solid fa-compress';
+            } else {
+                dialog.className = 'bg-white rounded-2xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl border-2 border-slate-300 transition-all';
+                icon.className = 'fa-solid fa-expand';
+            }
+        }
+
+        function renderSpotlightCategoryChips(currentCat) {
+            const wrap = document.getElementById('spCategoryChips');
+            wrap.innerHTML = CFG.CATEGORY_SUGGESTIONS.map(cat => {
+                const active = cat === currentCat;
+                return `
+                    <button type="button" onclick="selectSpotlightCategory('${UTILS.escapeHtml(cat)}')"
+                            class="px-2.5 py-1 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                                active
+                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                    : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-indigo-400 hover:text-indigo-700'
+                            }">
+                        ${UTILS.escapeHtml(cat)}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectSpotlightCategory(cat) {
+            document.getElementById('spCategoryInput').value = cat;
+            renderSpotlightCategoryChips(cat);
+        }
+
+        function renderSpotlightContent() {
+            const q = allQuestions.find(item => item.id === activeSpotlightId);
+            if (!q) return;
+
+            const topicMeta = UTILS.getTopicMeta(q.topic);
+            const statusMeta = UTILS.getStatusMeta(q.status);
+
+            document.getElementById('spId').textContent = q.id;
+            const topicEl = document.getElementById('spTopic');
+            topicEl.textContent = q.topic;
+            topicEl.className = `px-2.5 py-0.5 rounded-full border text-xs font-bold ${topicMeta.badgeClass}`;
+
+            const statusEl = document.getElementById('spStatus');
+            statusEl.textContent = statusMeta.label;
+            statusEl.className = `px-2.5 py-0.5 rounded-full border text-xs font-bold ${statusMeta.badgeClass}`;
+
+            const idx = filteredQuestions.findIndex(item => item.id === q.id);
+            document.getElementById('spPosition').textContent = idx >= 0 ? `${idx + 1} / ${filteredQuestions.length}` : '--';
+            document.getElementById('btnPrevQuestion').disabled = idx <= 0;
+            document.getElementById('btnNextQuestion').disabled = idx < 0 || idx >= filteredQuestions.length - 1;
+
+            document.getElementById('spAuthor').textContent = q.full_name || 'Ẩn danh';
+            document.getElementById('spCreatedAt').textContent = `Gửi lúc: ${q.created_at || '--'}`;
+
+            const catDisp = document.getElementById('spCategoryDisplay');
+            if (q.category) {
+                catDisp.textContent = `Phân loại: ${q.category}`;
+                catDisp.classList.remove('hidden');
+            } else {
+                catDisp.classList.add('hidden');
+            }
+
+            document.getElementById('spQuestionText').innerHTML = UTILS.formatMultilineHtml(q.question);
+            applySpotlightFontClass();
+
+            const lockedBanner = document.getElementById('spLockedBanner');
+            const roBox = document.getElementById('spReadOnlyAnswerBox');
+            const roText = document.getElementById('spReadOnlyAnswerText');
+            const editorPanel = document.getElementById('spEditorPanel');
+
+            if (isPinUnlocked) {
+                lockedBanner.classList.add('hidden');
+                roBox.classList.add('hidden');
+                editorPanel.classList.remove('hidden');
+
+                document.getElementById('spCategoryInput').value = q.category || '';
+                renderSpotlightCategoryChips(q.category || '');
+                document.getElementById('spAnswerInput').value = q.answer || '';
+                document.getElementById('spUpdatedAtInfo').textContent = q.updated_at ? `Cập nhật gần nhất: ${q.updated_at}` : '';
+            } else {
+                editorPanel.classList.add('hidden');
+                lockedBanner.classList.remove('hidden');
+                if (q.answer) {
+                    roBox.classList.remove('hidden');
+                    roText.innerHTML = UTILS.formatMultilineHtml(q.answer);
+                } else {
+                    roBox.classList.add('hidden');
+                }
+            }
+        }
+
+        async function saveAnswer(targetStatus) {
+            if (!activeSpotlightId || !isPinUnlocked) return;
+            if (!CFG.GAS_WEBHOOK_URL) {
+                UTILS.showToast('Chưa cấu hình GAS_WEBHOOK_URL trong config.js!', 'warning');
+                return;
+            }
+
+            const q = allQuestions.find(item => item.id === activeSpotlightId);
+            if (!q) return;
+
+            const category = document.getElementById('spCategoryInput').value.trim();
+            const answer = document.getElementById('spAnswerInput').value.trim();
+
+            if (targetStatus === 'Hoàn thành' && !answer) {
+                UTILS.showToast('Vui lòng nhập nội dung câu trả lời trước khi đánh dấu Hoàn thành.', 'warning');
+                document.getElementById('spAnswerInput').focus();
+                return;
+            }
+
+            const btnDraft = document.getElementById('btnSaveDraft');
+            const btnComplete = document.getElementById('btnSaveComplete');
+            btnDraft.disabled = true;
+            btnComplete.disabled = true;
+
+            try {
+                const res = await fetch(CFG.GAS_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'update_answer',
+                        pin: instructorPin,
+                        id: q.id,
+                        category: category,
+                        status: targetStatus,
+                        answer: answer
+                    })
+                });
+                const json = await res.json();
+                if (json && json.status === 'success') {
+                    // Cập nhật lạc quan ngay trên giao diện giảng viên
+                    q.category = category;
+                    q.status = targetStatus;
+                    q.answer = answer;
+                    q.updated_at = json.updated_at || new Date().toLocaleString('vi-VN');
+                    q.updated_ms = json.updated_ms || Date.now();
+
+                    updateMetrics();
+                    updateDynamicFilterOptions();
+                    applyFilters();
+                    renderSpotlightContent();
+
+                    UTILS.showToast(
+                        targetStatus === 'Hoàn thành'
+                            ? `Đã Hoàn thành giải đáp ${q.id} và ghi lên Google Sheet!`
+                            : `Đã Lưu nháp câu ${q.id} lên Google Sheet!`,
+                        'success'
+                    );
+                } else {
+                    throw new Error((json && json.message) || 'Không thể lưu lên Google Sheet.');
+                }
+            } catch (err) {
+                console.error(err);
+                UTILS.showToast(err.message || 'Lỗi khi ghi dữ liệu lên Google Sheet!', 'error');
+            } finally {
+                btnDraft.disabled = false;
+                btnComplete.disabled = false;
+            }
+        }
+
+        // PIN AUTHENTICATION
+        function openPinModal() {
+            document.getElementById('pinInput').value = '';
+            document.getElementById('pinError').classList.add('hidden');
+            document.getElementById('pinModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('pinInput').focus(), 50);
+        }
+
+        function closePinModal() {
+            document.getElementById('pinModal').classList.add('hidden');
+        }
+
+        function toggleInstructorPin() {
+            if (isPinUnlocked) {
+                if (confirm('Bạn đang ở chế độ Giảng viên. Bạn có muốn khóa lại chế độ chỉ đọc không?')) {
+                    isPinUnlocked = false;
+                    instructorPin = '';
+                    try { sessionStorage.removeItem(PIN_STORAGE_KEY); } catch (e) {}
+                    updatePinNavButton();
+                    if (activeSpotlightId) renderSpotlightContent();
+                    UTILS.showToast('Đã khóa về chế độ Chỉ đọc.', 'info');
+                }
+            } else {
+                openPinModal();
+            }
+        }
+
+        function updatePinNavButton() {
+            const btn = document.getElementById('btnPinAuth');
+            const icon = document.getElementById('btnPinIcon');
+            const text = document.getElementById('btnPinText');
+            if (isPinUnlocked) {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold text-xs shadow-sm transition-all cursor-pointer';
+                icon.className = 'fa-solid fa-lock-open text-slate-900';
+                text.textContent = 'Giảng viên: Đang mở';
+            } else {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs border border-white/30 transition-all cursor-pointer';
+                icon.className = 'fa-solid fa-lock text-amber-300';
+                text.textContent = 'Mở khóa PIN';
+            }
+        }
+
+        document.getElementById('pinForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const pin = document.getElementById('pinInput').value.trim();
+            const errEl = document.getElementById('pinError');
+            const btn = document.getElementById('btnVerifyPinSubmit');
+            if (!pin) return;
+
+            if (!CFG.GAS_WEBHOOK_URL) {
+                errEl.textContent = 'Chưa cấu hình GAS_WEBHOOK_URL trong config.js để xác thực PIN.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = 'Đang kiểm tra PIN...';
+
+            try {
+                const res = await fetch(CFG.GAS_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'verify_pin', pin: pin })
+                });
+                const json = await res.json();
+                if (json && json.status === 'success') {
+                    instructorPin = pin;
+                    isPinUnlocked = true;
+                    try { sessionStorage.setItem(PIN_STORAGE_KEY, pin); } catch (ex) {}
+                    closePinModal();
+                    updatePinNavButton();
+                    if (activeSpotlightId) renderSpotlightContent();
+                    UTILS.showToast('Đã mở khóa quyền Giảng viên!', 'success');
+                } else {
+                    errEl.textContent = (json && json.message) || 'Mã PIN không chính xác!';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                errEl.textContent = 'Không kết nối được máy chủ Apps Script để kiểm tra PIN.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Xác nhận mở khóa';
+            }
+        });
+
+        async function loadQuestions(showToastOnDone = false) {
+            const icon = document.getElementById('syncIcon');
+            if (icon) icon.classList.add('fa-spin');
+
+            try {
+                const result = await UTILS.fetchQuestions();
+                allQuestions = result.items || [];
+                updateMetrics();
+                updateDynamicFilterOptions();
+                applyFilters();
+                if (activeSpotlightId) renderSpotlightContent();
+
+                const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                document.getElementById('lastSyncClock').textContent = `Đồng bộ lúc ${nowStr}`;
+                if (showToastOnDone) {
+                    UTILS.showToast(`Đã đồng bộ ${allQuestions.length} câu hỏi từ Google Sheet!`, 'success');
+                }
+            } catch (err) {
+                console.warn('Lỗi tải dữ liệu Giảng viên:', err);
+                renderQuestions();
+                if (showToastOnDone) {
+                    UTILS.showToast('Chưa tải được dữ liệu từ Google Sheet.', 'warning');
+                }
+            } finally {
+                if (icon) icon.classList.remove('fa-spin');
+            }
+        }
+
+        function toggleAutoSync() {
+            autoSyncEnabled = !autoSyncEnabled;
+            const dot = document.getElementById('liveDotIndicator');
+            const text = document.getElementById('autoSyncBadgeText');
+            const btn = document.getElementById('btnToggleAutoSync');
+
+            if (autoSyncEnabled) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 live-dot';
+                text.textContent = 'Tự động đồng bộ mỗi 15s';
+                btn.textContent = 'Tạm dừng Live';
+                loadQuestions(false);
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                text.textContent = 'Đang tạm dừng tự động đồng bộ';
+                btn.textContent = 'Bật lại Live';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            UTILS.renderFooter('app-footer');
+            document.getElementById('navSheetLink').href = `https://docs.google.com/spreadsheets/d/${CFG.SPREADSHEET_ID}/edit`;
+
+            if (!CFG.GAS_WEBHOOK_URL) {
+                document.getElementById('setupNotice').classList.remove('hidden');
+            }
+
+            try {
+                const savedPin = sessionStorage.getItem(PIN_STORAGE_KEY);
+                if (savedPin) {
+                    instructorPin = savedPin;
+                    isPinUnlocked = true;
+                }
+            } catch (e) {}
+            updatePinNavButton();
+
+            populateStaticFilterOptions();
+            loadQuestions(false);
+
+            autoSyncTimer = setInterval(() => {
+                if (autoSyncEnabled && CFG.GAS_WEBHOOK_URL && document.visibilityState === 'visible') {
+                    // Không ghi đè nếu giảng viên đang gõ trong ô trả lời
+                    const activeTag = document.activeElement ? document.activeElement.id : '';
+                    if (activeTag !== 'spAnswerInput' && activeTag !== 'spCategoryInput') {
+                        loadQuestions(false);
+                    }
+                }
+            }, 15000);
+
+            document.getElementById('spCategoryInput').addEventListener('input', (e) => {
+                renderSpotlightCategoryChips(e.target.value.trim());
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (!document.getElementById('pinModal').classList.contains('hidden')) {
+                        closePinModal();
+                    } else if (activeSpotlightId) {
+                        closeSpotlight();
+                    }
+                    return;
+                }
+                if (activeSpotlightId && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT') {
+                    if (e.key === 'ArrowLeft') navigateSpotlight(-1);
+                    if (e.key === 'ArrowRight') navigateSpotlight(1);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
